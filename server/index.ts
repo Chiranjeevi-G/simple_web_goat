@@ -85,14 +85,34 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || "5000", 10);
+  const host = process.env.HOST || (process.env.NODE_ENV === "production" ? "0.0.0.0" : "localhost");
+  
+  // reusePort is not supported on Windows
+  const isWindows = process.platform === "win32";
+  const listenOptions: any = {
+    port,
+    host,
+  };
+  
+  if (!isWindows) {
+    listenOptions.reusePort = true;
+  }
+  
   httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
+    listenOptions,
     () => {
-      log(`serving on port ${port}`);
+      log(`serving on http://${host}:${port}`);
     },
-  );
+  ).on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      log(`Port ${port} is already in use. Please either:`);
+      log(`  1. Stop the process using port ${port}`);
+      log(`  2. Set a different port: cross-env PORT=5001 npm run dev`);
+      log(`  3. Find and kill the process: netstat -ano | findstr :${port}`);
+      process.exit(1);
+    } else {
+      log(`Error starting server: ${err.message}`);
+      throw err;
+    }
+  });
 })();
