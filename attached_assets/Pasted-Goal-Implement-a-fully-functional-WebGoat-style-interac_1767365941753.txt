@@ -1,0 +1,101 @@
+Goal
+Implement a fully functional, WebGoat-style interactive web application that demonstrates core web security concepts and vulnerabilities through highly visual, animated, step-by-step demos. The application must clearly show how data flows, where vulnerabilities occur, and how secure implementations prevent exploitation.
+
+Design Principles
+The project must prioritize explainability, visual clarity, and correctness. Every concept should be demonstrated through interaction and animation rather than static text. The system should be safe and simulated; no real attacks against live systems.
+
+UI and UX Requirements
+Use a modern frontend stack (React preferred).
+Animations must clearly illustrate data flow and transformations.
+All demos must visually separate input, processing, and output stages.
+Use professional icon libraries only (such as Lucide, Heroicons, Phosphor, or similar).
+Do not use emojis anywhere in the UI or code comments.
+
+Core Functional Requirements
+Every vulnerability demo must provide a toggle or dropdown that switches between:
+
+Insecure implementation
+
+Secure / sanitized implementation
+
+Switching modes must dynamically update:
+
+Processing logic visualization
+
+Data transformation steps
+
+Final output rendering
+
+Each demo must include:
+
+Input component
+
+Processing logic viewer (real code or accurate pseudocode)
+
+Data flow visualization panel
+
+Final execution/output panel
+
+Explanation panel describing what happens and why
+
+Reference Implementation: XSS Vulnerability Demo
+Implement an interactive XSS demonstration with the following structure:
+
+Input Box
+Accept raw user input, including HTML and JavaScript payloads.
+
+Processing Function Selector
+Dropdown with two modes:
+
+Insecure processing (no sanitization)
+
+Secure processing (sanitized output)
+
+Display the selected function’s logic clearly.
+
+Data Flow Visualization
+Animate how input:
+
+Enters the function
+
+Is transformed or left unchanged
+
+Moves to the rendering stage
+
+Output Panel
+Render the final result.
+In insecure mode, demonstrate script execution visually.
+In secure mode, show escaped or neutralized output.
+
+Explanation Panel
+Explain why the attack works, what logic is vulnerable, and how sanitization prevents exploitation.
+
+Concepts to Implement as Separate Interactive Modules
+
+Website vs Web Application
+Demonstrate static versus dynamic behavior, client-only versus client-server interaction, and differences in attack surface using visual request/response flows.
+
+Working of DNS
+Animate the DNS resolution process including resolver, root, TLD, and authoritative servers. Show cache hits and misses and conceptually explain spoofing or poisoning without real exploitation.
+
+Web Application Penetration Testing Lifecycle
+Visually represent recon, scanning, exploitation, and post-exploitation. Map tools and vulnerabilities to each phase.
+
+Basic Reconnaissance Tools
+Create simulated demonstrations of subdomain enumeration, port scanning, and directory brute-forcing. Show what information is exposed and why it matters.
+
+XSS Vulnerability (Practical)
+Include reflected and DOM-based XSS. Clearly compare sanitized versus unsanitized rendering and visualize payload execution.
+
+SQL Injection Vulnerability (Practical)
+Demonstrate a login form where user input constructs SQL queries. Show how payloads alter query logic, then contrast with secure parameterized queries to prevent authentication bypass.
+
+Technical Expectations
+Use React with a clean, modular component architecture.
+Use Tailwind or equivalent for styling and a professional animation library such as Framer Motion.
+Components should be reusable across demos.
+All attacks must be simulated safely with no real backend exploitation.
+Focus on teaching through visualization and interaction.
+
+Final Outcome
+The finished project should function as a WebGoat-style security learning platform, a visual web security lab, and a portfolio-grade demonstration of secure and insecure web application behavior.
