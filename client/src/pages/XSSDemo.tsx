@@ -1,96 +1,89 @@
 import { Layout } from "@/components/layout/Layout";
 import { DemoShell } from "@/components/demo/DemoShell";
 import { FlowVisualizer } from "@/components/demo/FlowVisualizer";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Terminal, Globe, Server, Monitor, AlertTriangle } from "lucide-react";
+import { Terminal, Globe, Server, Monitor, AlertTriangle, ArrowRight, ShieldCheck, ShieldAlert, Code } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function XSSDemo() {
   const [inputValue, setInputValue] = useState('<script>alert("Hacked!")</script>');
-  const [output, setOutput] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [showAlert, setShowAlert] = useState(false);
 
   const runSimulation = (mode: "insecure" | "secure", reset: () => void) => {
     setStep(0);
-    setOutput(null);
     setShowAlert(false);
 
-    // Step 1: Input
+    // Step 1: Client Sending
     setTimeout(() => setStep(1), 500);
 
-    // Step 2: Processing (Sanitization check)
-    setTimeout(() => {
-      setStep(2);
-      if (mode === "secure") {
-        // Simple escape for demo
-        const sanitized = inputValue.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        setOutput(sanitized);
-      } else {
-        setOutput(inputValue);
-      }
-    }, 1500);
+    // Step 2: Server Processing
+    setTimeout(() => setStep(2), 1500);
 
-    // Step 3: Render
+    // Step 3: Database View
+    setTimeout(() => setStep(3), 2500);
+
+    // Step 4: Browser Rendering
     setTimeout(() => {
-      setStep(3);
-      if (mode === "insecure" && inputValue.includes("<script>")) {
+      setStep(4);
+      if (mode === "insecure" && inputValue.toLowerCase().includes("<script>")) {
         setShowAlert(true);
       }
-    }, 2500);
+    }, 3500);
   };
 
   const steps = [
     { label: "User Input", icon: <Terminal className="h-5 w-5" /> },
-    { label: "Server Processing", icon: <Server className="h-5 w-5" /> },
-    { label: "Browser Rendering", icon: <Monitor className="h-5 w-5" /> },
+    { label: "Server Process", icon: <Server className="h-5 w-5" /> },
+    { label: "Data Storage", icon: <Code className="h-5 w-5" /> },
+    { label: "Browser Render", icon: <Monitor className="h-5 w-5" /> },
   ];
+
+  const getSanitized = (val: string) => {
+    return val.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  };
 
   return (
     <Layout>
       <DemoShell
         title="Cross-Site Scripting (XSS)"
-        description="Learn how malicious scripts can be injected into trusted websites and how to prevent it."
+        description="Detailed visualization of data transformation and interpretation across the stack."
         vulnName="XSS Reflected"
         difficulty="Easy"
         codeSnippet={{
-          insecure: `// ❌ VULNERABLE
-// The application takes user input and renders it directly
-// into the DOM without validation or escaping.
-function renderComment(userInput) {
-  document.getElementById("comments").innerHTML = userInput;
-}`,
-          secure: `// ✅ SECURE
-// The input is escaped (sanitized) before rendering,
-// treating it as text content rather than executable HTML.
-function renderComment(userInput) {
-  const sanitized = escapeHTML(userInput);
-  document.getElementById("comments").textContent = sanitized;
-}`
+          insecure: `// ❌ VULNERABLE: Direct rendering
+app.get('/comment', (req, res) => {
+  const comment = req.query.text;
+  // What server sees is exactly what user sent
+  res.send(\`<div>\${comment}</div>\`); 
+});`,
+          secure: `// ✅ SECURE: HTML Encoding
+app.get('/comment', (req, res) => {
+  const comment = req.query.text;
+  // Transform < to &lt; and > to &gt;
+  const safe = escapeHTML(comment);
+  res.send(\`<div>\${safe}</div>\`);
+});`
         }}
         explanation={
           <div className="space-y-4">
-            <p>
-              <strong>Cross-Site Scripting (XSS)</strong> occurs when an application includes untrusted data in a web page without proper validation or escaping.
-            </p>
-            <p>
-              In the <strong>Insecure</strong> mode, the application takes your input and inserts it directly into the HTML. If you type a script tag, the browser executes it because it thinks it's legitimate code from the website.
-            </p>
-            <p>
-              In the <strong>Secure</strong> mode, the application "escapes" special characters. <code>&lt;script&gt;</code> becomes <code>&amp;lt;script&amp;gt;</code>. The browser displays the text but does not run the code.
-            </p>
+            <p><strong>The "Interpretation" Vulnerability:</strong> XSS isn't just about bad characters; it's about a <em>misinterpretation</em> of data as code.</p>
+            <ul className="list-disc pl-5 space-y-2">
+              <li><strong>Server View:</strong> Simply receives a string of bytes. It doesn't "know" it's malicious.</li>
+              <li><strong>DB View:</strong> Stores the string. To the database, it's just a text blob.</li>
+              <li><strong>Browser View:</strong> This is where the disaster happens. The browser's HTML parser sees <code>&lt;script&gt;</code> and switches from "Display Mode" to "Execution Mode".</li>
+            </ul>
           </div>
         }
       >
         {({ mode, isRunning, startSimulation, resetSimulation }) => (
-          <div className="space-y-8">
-            {/* Input Section */}
+          <div className="space-y-6">
             <Card className="border-l-4 border-l-primary">
               <CardHeader>
-                <CardTitle className="text-lg">1. Inject Payload</CardTitle>
+                <CardTitle className="text-lg">Step 1: The Injection</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-4">
@@ -98,132 +91,135 @@ function renderComment(userInput) {
                     value={inputValue}
                     onChange={(e) => {
                       setInputValue(e.target.value);
-                      resetSimulation();
                       setStep(0);
-                      setOutput(null);
                       setShowAlert(false);
                     }}
-                    placeholder="Enter a comment..."
+                    placeholder="Enter payload..."
                     className="font-mono"
                   />
-                  <Button 
-                    onClick={() => runSimulation(mode, resetSimulation)} 
-                    disabled={step > 0 && step < 3}
-                  >
-                    {step > 0 && step < 3 ? "Processing..." : "Post Comment"}
+                  <Button onClick={() => runSimulation(mode, resetSimulation)} disabled={step > 0 && step < 4}>
+                    Run Simulation
                   </Button>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Try: <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> or <code>&lt;b&gt;Bold&lt;/b&gt;</code>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Visualization Section */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Step 1: What User Sends */}
+              <TransformationCard 
+                title="User Intent" 
+                active={step >= 1} 
+                content={inputValue} 
+                badge="Client"
+              />
+              
+              {/* Step 2: What Server Processes */}
+              <TransformationCard 
+                title="Server Logic" 
+                active={step >= 2} 
+                content={mode === 'secure' ? getSanitized(inputValue) : inputValue} 
+                label={mode === 'secure' ? "Encoded" : "Raw"}
+                status={mode === 'secure' ? 'secure' : 'insecure'}
+                badge="Server"
+              />
+
+              {/* Step 3: What DB Stores */}
+              <TransformationCard 
+                title="Database View" 
+                active={step >= 3} 
+                content={mode === 'secure' ? getSanitized(inputValue) : inputValue} 
+                badge="Storage"
+              />
+
+              {/* Step 4: Browser Interpretation */}
+              <TransformationCard 
+                title="Browser Action" 
+                active={step >= 4} 
+                content={mode === 'secure' ? "Display as Text" : "Execute as Script"} 
+                status={mode === 'secure' ? 'secure' : 'insecure'}
+                badge="Browser"
+              />
+            </div>
+
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">2. Data Flow Visualization</CardTitle>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm uppercase font-mono text-muted-foreground">Pipeline Progress</CardTitle>
               </CardHeader>
               <CardContent>
                 <FlowVisualizer steps={steps} currentStep={step - 1} />
-                
-                {step >= 2 && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-6 p-4 rounded-md bg-muted font-mono text-sm border border-border"
-                  >
-                    <div className="text-xs text-muted-foreground mb-2 uppercase tracking-wide">
-                      {mode === 'secure' ? 'Sanitized Data' : 'Raw Data'}
-                    </div>
-                    <div className={mode === 'secure' ? 'text-success' : 'text-destructive'}>
-                      {output}
-                    </div>
-                  </motion.div>
-                )}
               </CardContent>
             </Card>
 
-            {/* Output Section */}
-            <Card className="overflow-hidden">
-              <CardHeader className="bg-muted/30 border-b">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Globe className="h-4 w-4" /> Browser View
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 relative min-h-[200px] bg-background">
-                 {/* Browser Chrome Simulation */}
-                 <div className="bg-muted/50 border-b p-2 flex items-center gap-2">
-                    <div className="flex gap-1.5">
-                      <div className="w-3 h-3 rounded-full bg-red-400/50" />
-                      <div className="w-3 h-3 rounded-full bg-yellow-400/50" />
-                      <div className="w-3 h-3 rounded-full bg-green-400/50" />
-                    </div>
-                    <div className="bg-background border rounded px-3 py-1 text-xs text-muted-foreground w-full max-w-[300px]">
-                      vulnerable-site.com/comments
-                    </div>
-                 </div>
-                 
-                 <div className="p-6">
-                    <h3 className="font-bold text-xl mb-4">Latest Comments</h3>
-                    
-                    {step >= 3 && (
-                      <div className="p-4 border rounded-md bg-card shadow-sm animate-in fade-in slide-in-from-bottom-2">
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">U</div>
-                          <span className="font-medium">User123</span>
-                          <span className="text-xs text-muted-foreground">Just now</span>
+            <Card className="overflow-hidden border-2 border-muted">
+              <div className="bg-muted p-2 flex items-center justify-between border-b">
+                <div className="flex gap-1.5">
+                  <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/50" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-500/50" />
+                </div>
+                <div className="text-[10px] font-mono opacity-50">sandbox-render-context</div>
+              </div>
+              <CardContent className="p-8 min-h-[150px] bg-background relative">
+                <div className="prose dark:prose-invert">
+                  <h4>Page Content:</h4>
+                  <div className="p-4 rounded border bg-card/50">
+                    {step < 4 ? (
+                      <span className="text-muted-foreground italic">Rendering in progress...</span>
+                    ) : (
+                      mode === 'secure' ? (
+                        <div className="text-success">{getSanitized(inputValue)}</div>
+                      ) : (
+                        <div className="text-destructive font-mono">
+                          {inputValue.toLowerCase().includes("<script>") ? "[SCRIPT EXECUTED]" : inputValue}
                         </div>
-                        <div className="text-sm">
-                          {/* We intentionally use different rendering based on mode to simulate the vuln */}
-                          {mode === 'insecure' ? (
-                             // In a real React app, we'd use dangerouslySetInnerHTML to demonstrate vulnerability
-                             // But since we want to be safe, we simulate the visual result
-                             inputValue.includes("<script>") ? (
-                               <span className="text-muted-foreground italic opacity-50">
-                                 (Script Executed - See Alert)
-                               </span>
-                             ) : (
-                               // For non-script HTML in insecure mode, we can show it "rendered" 
-                               // (Simplified for safety - in a real vulnerability this would be HTML)
-                               <span className="font-mono text-destructive">{inputValue}</span>
-                             )
-                          ) : (
-                             // Secure mode displays safe text
-                             <span className="text-foreground">{output}</span>
-                          )}
-                        </div>
-                      </div>
+                      )
                     )}
-                 </div>
+                  </div>
+                </div>
 
-                 <AnimatePresence>
+                <AnimatePresence>
                    {showAlert && (
                      <motion.div
-                       initial={{ opacity: 0, scale: 0.8 }}
-                       animate={{ opacity: 1, scale: 1 }}
-                       exit={{ opacity: 0, scale: 0.8 }}
-                       className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-background border border-border shadow-2xl rounded-lg w-[300px] z-50 overflow-hidden"
+                       initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                       animate={{ opacity: 1, scale: 1, y: 0 }}
+                       exit={{ opacity: 0, scale: 0.9 }}
+                       className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
                      >
-                        <div className="bg-muted px-4 py-2 border-b flex justify-between items-center">
-                          <span className="text-sm font-medium">vulnerable-site.com says</span>
-                          <button onClick={() => setShowAlert(false)} className="hover:bg-muted-foreground/20 rounded p-1"><span className="sr-only">Close</span><div className="w-3 h-3 relative"><div className="absolute top-0 w-full h-[2px] bg-foreground rotate-45 top-1.5" /><div className="absolute top-0 w-full h-[2px] bg-foreground -rotate-45 top-1.5" /></div></button>
-                        </div>
-                        <div className="p-6 flex flex-col items-center gap-4">
-                           <AlertTriangle className="h-10 w-10 text-destructive" />
-                           <p className="text-center font-medium">Hacked!</p>
-                           <Button size="sm" onClick={() => setShowAlert(false)} className="w-full">OK</Button>
-                        </div>
+                       <div className="bg-card border-2 border-destructive shadow-2xl rounded-lg p-6 max-w-sm text-center space-y-4">
+                         <AlertTriangle className="h-12 w-12 text-destructive mx-auto animate-bounce" />
+                         <h2 className="text-xl font-bold">XSS Alert!</h2>
+                         <p className="text-sm font-mono bg-muted p-2 rounded">Payload: {inputValue}</p>
+                         <Button variant="destructive" onClick={() => setShowAlert(false)}>Close Sandbox Alert</Button>
+                       </div>
                      </motion.div>
                    )}
-                 </AnimatePresence>
-                 
-                 {showAlert && <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-40" />}
+                </AnimatePresence>
               </CardContent>
             </Card>
           </div>
         )}
       </DemoShell>
     </Layout>
+  );
+}
+
+function TransformationCard({ title, content, active, label, status, badge }: any) {
+  return (
+    <motion.div
+      animate={{ opacity: active ? 1 : 0.3, y: active ? 0 : 10 }}
+      className={`p-4 rounded-lg border bg-card flex flex-col h-full ${active && status === 'insecure' ? 'border-destructive/50' : active && status === 'secure' ? 'border-success/50' : 'border-border'}`}
+    >
+      <div className="flex justify-between items-start mb-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{badge}</span>
+        {active && status && (
+          status === 'secure' ? <ShieldCheck className="h-3 w-3 text-success" /> : <ShieldAlert className="h-3 w-3 text-destructive" />
+        )}
+      </div>
+      <h3 className="text-xs font-bold mb-2">{title}</h3>
+      <div className="flex-1 bg-muted/50 rounded p-2 font-mono text-[11px] break-all overflow-hidden">
+        {active ? content : "???"}
+      </div>
+      {label && <div className="mt-2 text-[9px] font-bold text-center uppercase opacity-50">{label}</div>}
+    </motion.div>
   );
 }
