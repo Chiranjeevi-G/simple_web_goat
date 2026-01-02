@@ -186,9 +186,9 @@ export function DNSDemo() {
                 <div className="p-3 rounded bg-muted/50 border font-mono">
                   <div className="text-[10px] uppercase opacity-50 mb-1">Packet Data</div>
                   {mode === 'attack' ? (
-                    <div className="text-red-400">SRC: Attacker IP<br/>DNS: example.com -> 6.6.6.6</div>
+                    <div className="text-red-400">SRC: Attacker IP<br/>DNS: example.com {"->"} 6.6.6.6</div>
                   ) : (
-                    <div className="text-success">SRC: Root IP<br/>DNS: example.com -> 93.184.216.34</div>
+                    <div className="text-success">SRC: Root IP<br/>DNS: example.com {"->"} 93.184.216.34</div>
                   )}
                 </div>
               </CardContent>
