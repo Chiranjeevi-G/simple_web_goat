@@ -1,205 +1,220 @@
 import { Layout } from "@/components/layout/Layout";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
-import { Laptop, Globe, Server, Database, ArrowRight, Search, FileText, CheckCircle2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { ShieldAlert, ShieldCheck, Globe, Server, Laptop, Search, Database, AlertTriangle, ArrowRight, Info } from "lucide-react";
+import * as d3 from "d3";
 
 export function DNSDemo() {
   const [activeStep, setActiveStep] = useState(0);
-  
-  const steps = [
-    {
-      id: "browser",
-      title: "1. Browser Request",
-      desc: "User types 'example.com'",
-      icon: Laptop,
-      target: "resolver"
-    },
-    {
-      id: "resolver",
-      title: "2. DNS Resolver",
-      desc: "ISP's Resolver checks cache. If missing, asks Root.",
-      icon: Search,
-      target: "root"
-    },
-    {
-      id: "root",
-      title: "3. Root Server (.)",
-      desc: "Directs to TLD Server for .com",
-      icon: Globe,
-      target: "tld"
-    },
-    {
-      id: "tld",
-      title: "4. TLD Server (.com)",
-      desc: "Directs to Authoritative Server for example.com",
-      icon: Database,
-      target: "auth"
-    },
-    {
-      id: "auth",
-      title: "5. Authoritative Server",
-      desc: "Returns the IP: 93.184.216.34",
-      icon: Server,
-      target: "resolver-back"
-    }
+  const [mode, setMode] = useState<"secure" | "attack">("secure");
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const nodes = [
+    { id: "user", label: "User", x: 100, y: 100, type: "client" },
+    { id: "resolver", label: "Resolver", x: 400, y: 100, type: "server" },
+    { id: "attacker", label: "Attacker", x: 400, y: 300, type: "attacker" },
+    { id: "root", label: "Root (.)", x: 700, y: 50, type: "server" },
+    { id: "tld", label: "TLD (.com)", x: 700, y: 150, type: "server" },
+    { id: "auth", label: "Authoritative", x: 700, y: 250, type: "server" },
   ];
 
-  const handleNext = () => {
-    setActiveStep((prev) => (prev + 1) % (steps.length + 1));
-  };
+  useEffect(() => {
+    if (!svgRef.current) return;
 
-  const handleReset = () => {
-    setActiveStep(0);
+    const svg = d3.select(svgRef.current);
+    svg.selectAll("*").remove();
+
+    // Draw Links
+    const links = [
+      { source: "user", target: "resolver" },
+      { source: "resolver", target: "root" },
+      { source: "resolver", target: "tld" },
+      { source: "resolver", target: "auth" },
+      { source: "attacker", target: "resolver" },
+    ];
+
+    svg.selectAll("line")
+      .data(links)
+      .enter()
+      .append("line")
+      .attr("x1", (d: any) => nodes.find(n => n.id === d.source)!.x)
+      .attr("y1", (d: any) => nodes.find(n => n.id === d.source)!.y)
+      .attr("x2", (d: any) => nodes.find(n => n.id === d.target)!.x)
+      .attr("y2", (d: any) => nodes.find(n => n.id === d.target)!.y)
+      .attr("stroke", "#334155")
+      .attr("stroke-width", 2)
+      .attr("stroke-dasharray", "5,5");
+
+    // Draw Nodes
+    const nodeGroups = svg.selectAll("g")
+      .data(nodes)
+      .enter()
+      .append("g")
+      .attr("transform", (d: any) => `translate(${d.x},${d.y})`);
+
+    nodeGroups.append("circle")
+      .attr("r", 25)
+      .attr("fill", (d: any) => d.type === 'attacker' ? '#ef444422' : '#3b82f622')
+      .attr("stroke", (d: any) => d.type === 'attacker' ? '#ef4444' : '#3b82f6')
+      .attr("stroke-width", 2);
+
+    nodeGroups.append("text")
+      .text((d: any) => d.label)
+      .attr("dy", 40)
+      .attr("text-anchor", "middle")
+      .attr("fill", "currentColor")
+      .attr("font-size", "12px")
+      .attr("font-weight", "bold");
+  }, [mode]);
+
+  const runSimulation = () => {
+    const svg = d3.select(svgRef.current);
+    
+    // Reset packets
+    svg.selectAll(".packet").remove();
+
+    const animatePacket = (fromId: string, toId: string, color: string, delay: number, callback?: () => void) => {
+      const from = nodes.find(n => n.id === fromId)!;
+      const to = nodes.find(n => n.id === toId)!;
+
+      svg.append("circle")
+        .attr("class", "packet")
+        .attr("r", 6)
+        .attr("fill", color)
+        .attr("cx", from.x)
+        .attr("cy", from.y)
+        .transition()
+        .delay(delay)
+        .duration(800)
+        .attr("cx", to.x)
+        .attr("cy", to.y)
+        .on("end", () => {
+          if (callback) callback();
+        });
+    };
+
+    if (mode === "secure") {
+      animatePacket("user", "resolver", "#3b82f6", 0);
+      animatePacket("resolver", "root", "#3b82f6", 800);
+      animatePacket("root", "resolver", "#10b981", 1600);
+      animatePacket("resolver", "user", "#10b981", 2400);
+    } else {
+      // DNS Poisoning / Spoofing
+      animatePacket("user", "resolver", "#3b82f6", 0);
+      // Attacker races to respond
+      animatePacket("attacker", "resolver", "#ef4444", 400, () => {
+        // Attacker wins!
+        animatePacket("resolver", "user", "#ef4444", 800);
+      });
+      // Real response comes too late
+      animatePacket("resolver", "root", "#3b82f6", 800);
+      animatePacket("root", "resolver", "#3b82f6", 1600);
+    }
   };
 
   return (
     <Layout>
-      <div className="space-y-6">
-        <div className="flex justify-between items-start">
+      <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">DNS Resolution</h1>
+            <div className="flex items-center gap-2 mb-2">
+              <Badge variant="outline" className="font-mono text-xs uppercase">Network Security</Badge>
+              <Badge variant="outline" className="bg-red-500/10 text-red-500">Medium</Badge>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight">DNS Cache Poisoning</h1>
             <p className="text-muted-foreground mt-2 max-w-2xl">
-              Understanding how domain names are translated into IP addresses.
+              Visualize how attackers "race" against legitimate servers to inject malicious DNS records into a resolver's cache using D3.js.
             </p>
           </div>
-          <Button onClick={handleNext} className="gap-2">
-            {activeStep === steps.length ? "Restart" : "Next Step"} <ArrowRight className="h-4 w-4" />
-          </Button>
+          
+          <div className="flex items-center gap-4 bg-card p-2 rounded-lg border shadow-sm">
+            <Button 
+              variant={mode === "secure" ? "default" : "outline"} 
+              size="sm" 
+              onClick={() => setMode("secure")}
+              className="gap-2"
+            >
+              <ShieldCheck className="h-4 w-4" /> Secure
+            </Button>
+            <Button 
+              variant={mode === "attack" ? "destructive" : "outline"} 
+              size="sm" 
+              onClick={() => setMode("attack")}
+              className="gap-2"
+            >
+              <ShieldAlert className="h-4 w-4" /> Poisoning
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
-          {/* Main Visualization Area */}
-          <Card className="lg:col-span-2 relative bg-slate-950 overflow-hidden border-slate-800">
-             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px]" />
-             
-             <CardContent className="h-full p-10 flex flex-col justify-between relative z-10">
-                {/* Top Row: User & Resolver */}
-                <div className="flex justify-between">
-                   <Node 
-                     active={activeStep >= 0} 
-                     icon={Laptop} 
-                     label="User Browser" 
-                     detail={activeStep === 0 ? "Querying example.com..." : activeStep === 6 ? "Got IP: 93.184.216.34" : ""}
-                     highlight={activeStep === 0 || activeStep === 6}
-                   />
-                   <Node 
-                     active={activeStep >= 1} 
-                     icon={Search} 
-                     label="Recursive Resolver"
-                     detail={activeStep === 1 ? "Checking Cache..." : activeStep === 5 ? "Caching Result..." : ""}
-                     highlight={activeStep === 1 || activeStep === 5}
-                   />
-                </div>
-
-                {/* Bottom Row: Hierarchy */}
-                <div className="flex justify-between items-end mt-auto">
-                   <Node 
-                     active={activeStep >= 2} 
-                     icon={Globe} 
-                     label="Root Server (.)"
-                     highlight={activeStep === 2}
-                   />
-                   <Node 
-                     active={activeStep >= 3} 
-                     icon={Database} 
-                     label="TLD Server (.com)"
-                     highlight={activeStep === 3}
-                   />
-                   <Node 
-                     active={activeStep >= 4} 
-                     icon={Server} 
-                     label="Authoritative NS"
-                     highlight={activeStep === 4}
-                   />
-                </div>
-                
-                {/* Packets / Arrows (Simplified logic for demo) */}
-                <AnimatePresence>
-                  {activeStep === 0 && <Packet from="top-left" to="top-right" />}
-                  {activeStep === 1 && <Packet from="top-right" to="bottom-left" />}
-                  {activeStep === 2 && <Packet from="bottom-left" to="bottom-center" />}
-                  {activeStep === 3 && <Packet from="bottom-center" to="bottom-right" />}
-                  {activeStep === 4 && <Packet from="bottom-right" to="top-right" />}
-                  {activeStep === 5 && <Packet from="top-right" to="top-left" />}
-                </AnimatePresence>
-
-             </CardContent>
-          </Card>
-
-          {/* Explanation Panel */}
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle>Resolution Steps</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {steps.map((step, idx) => (
-                <div 
-                  key={idx}
-                  className={`p-4 rounded-lg border transition-all duration-300 ${
-                    activeStep === idx 
-                      ? "bg-primary/10 border-primary text-foreground scale-105 shadow-lg" 
-                      : "bg-muted/30 border-transparent text-muted-foreground opacity-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <step.icon className="h-5 w-5" />
-                    <div className="font-semibold">{step.title}</div>
-                  </div>
-                  <p className="text-sm mt-1 pl-8">{step.desc}</p>
-                </div>
-              ))}
-              
-              {activeStep === steps.length && (
-                <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/50 text-green-500">
-                  <div className="font-semibold flex items-center gap-2">
-                    <CheckCircle2 className="h-5 w-5" /> Resolution Complete
-                  </div>
-                  <p className="text-sm mt-1">The browser now connects to the IP address.</p>
-                </div>
-              )}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <Card className="lg:col-span-3 bg-slate-950 border-slate-800 relative overflow-hidden h-[500px]">
+            <div className="absolute inset-0 opacity-10 pointer-events-none">
+              <div className="h-full w-full bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:20px_20px]" />
+            </div>
+            <CardContent className="h-full p-0">
+              <svg ref={svgRef} className="w-full h-full" />
+              <div className="absolute bottom-6 right-6">
+                <Button onClick={runSimulation} className="gap-2 shadow-2xl">
+                  Start Simulation <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
             </CardContent>
           </Card>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                  <Info className="h-4 w-4 text-primary" />
+                  The D3.js View
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs space-y-4 text-muted-foreground">
+                <p>This visualization uses D3.js to render a network topology and simulate packet flow with precise timing.</p>
+                {mode === 'secure' ? (
+                  <p>The Resolver queries the legitimate server hierarchy. Notice the request-response latency which gives attackers a window of opportunity.</p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-destructive font-bold uppercase">The DNS Race:</p>
+                    <p>The Attacker (red) injects a spoofed response into the Resolver before the real server can reply. The Resolver then "poisons" its own cache with the attacker's data.</p>
+                  </div>
+                )}
+                <div className="p-3 rounded bg-muted/50 border font-mono">
+                  <div className="text-[10px] uppercase opacity-50 mb-1">Packet Data</div>
+                  {mode === 'attack' ? (
+                    <div className="text-red-400">SRC: Attacker IP<br/>DNS: example.com -> 6.6.6.6</div>
+                  ) : (
+                    <div className="text-success">SRC: Root IP<br/>DNS: example.com -> 93.184.216.34</div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className={mode === 'attack' ? 'border-destructive/50' : ''}>
+               <CardHeader className="pb-2">
+                 <CardTitle className="text-xs font-bold uppercase">Interpretation</CardTitle>
+               </CardHeader>
+               <CardContent className="text-xs space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span>Query Confidence:</span>
+                    <span className={mode === 'attack' ? 'text-destructive' : 'text-success'}>{mode === 'attack' ? 'Compromised' : 'High'}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                    <motion.div 
+                      initial={{ width: "100%" }}
+                      animate={{ width: mode === 'attack' ? "20%" : "100%" }}
+                      className={`h-full ${mode === 'attack' ? 'bg-destructive' : 'bg-success'}`}
+                    />
+                  </div>
+               </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     </Layout>
-  );
-}
-
-// Helper Components for Visuals
-
-function Node({ active, icon: Icon, label, detail, highlight }: any) {
-  return (
-    <div className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all duration-500 bg-card ${
-      highlight 
-        ? "border-primary shadow-[0_0_20px_rgba(var(--primary),0.3)] scale-110 z-10" 
-        : active 
-          ? "border-muted-foreground/50 opacity-100" 
-          : "border-transparent opacity-30 blur-[1px]"
-    }`}>
-      <div className={`p-3 rounded-full ${highlight ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-        <Icon className="h-6 w-6" />
-      </div>
-      <div className="text-center">
-        <div className="font-bold text-sm">{label}</div>
-        {detail && <div className="text-xs text-primary mt-1 font-mono animate-pulse">{detail}</div>}
-      </div>
-    </div>
-  );
-}
-
-function Packet({ from, to }: any) {
-  // Positioning logic is simplified for the mockup; in a real app would use coordinates
-  // For now we just simulate a moving dot
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0 }}
-      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-    >
-      <div className="bg-white rounded-full w-4 h-4 shadow-[0_0_10px_white] animate-ping" />
-    </motion.div>
   );
 }
